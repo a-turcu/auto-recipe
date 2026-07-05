@@ -1,5 +1,6 @@
 import subprocess
 import json
+import sys
 from .types import Candidate, BenchmarkMetrics
 
 
@@ -42,6 +43,7 @@ def run_benchmarks(
                 ttft_ms=data.get("ttft_ms", 0),
                 tpot_ms=data.get("tpot_ms", 0),
             ))
-        except (subprocess.CalledProcessError, json.JSONDecodeError):
+        except (subprocess.CalledProcessError, json.JSONDecodeError) as e:
+            print(f"Warning: benchmark failed for ctx_len {ctx_len}: {e}", file=sys.stderr)
             continue
     return results

@@ -69,4 +69,46 @@ def generate_report(
         lines.append(f"- **{c.name}** ({' → '.join(filter(None, [c.seed_config_name, c.name]))}): {c.reasoning}")
     lines.append("")
 
+    # Recommended section
+    best = candidates[0] if candidates else None
+    if best:
+        lines.append("## Recommended")
+        lines.append("")
+        lines.append(f"**{best.name}** — top-ranked configuration for `{model_id}` on `{gpu}`.")
+        if baseline:
+            best_tp_avg = (
+                sum(m.throughput_req_per_s for m in best.benchmarks) / len(best.benchmarks)
+                if best.benchmarks else 0
+            )
+            base_tp_avg = (
+                sum(m.throughput_req_per_s for m in baseline.benchmarks) / len(baseline.benchmarks)
+                if baseline.benchmarks else 0
+            )
+            if base_tp_avg > 0:
+                gain = ((best_tp_avg - base_tp_avg) / base_tp_avg) * 100
+                lines.append(f"- **Throughput gain**: {gain:+.1f}% vs baseline")
+            best_eval_avg = (
+                sum(e.score for e in best.evals) / len(best.evals)
+                if best.evals else 0
+            )
+            base_eval_avg = (
+                sum(e.score for e in baseline.evals) / len(baseline.evals)
+                if baseline.evals else 0
+            )
+            if base_eval_avg > 0:
+                delta = ((best_eval_avg - base_eval_avg) / base_eval_avg) * 100
+                lines.append(f"- **Quality delta**: {delta:+.1f}% (lm-eval score vs baseline)")
+        lines.append("")
+
+    # Methodology section
+    lines.append("## Methodology")
+    lines.append("")
+    lines.append("- **vLLM version**: (auto-detected at runtime)")
+    lines.append(f"- **GPU**: `{gpu}`")
+    lines.append(f"- **Benchmark context lengths**: {', '.join(str(cl) for cl in ctx_lengths)}")
+    lines.append("- **Benchmark tool**: `vllm bench`")
+    lines.append("- **Evaluation**: `lm-eval`")
+    lines.append("- **Search strategy**: rule-based heuristics from flag reference + Phase 4 refinement")
+    lines.append("")
+
     return "\n".join(lines)

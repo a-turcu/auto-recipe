@@ -4,6 +4,15 @@ from auto_vllm.types import VLLMRecipe, Candidate, BenchmarkMetrics, EvalResult
 from auto_vllm.orchestrator import run_recipe_pipeline
 
 
+def _bench_side_effect(c, *a, **kw):
+    if not c.benchmarks:
+        c.benchmarks = [BenchmarkMetrics(
+            context_length=2048, throughput_req_per_s=250,
+            ttft_ms=10, tpot_ms=5,
+        )]
+    return c.benchmarks
+
+
 def make_candidate(name: str, throughput: float, score: float = 0.7) -> Candidate:
     return Candidate(
         name=name,
@@ -29,7 +38,7 @@ def test_pipeline_runs_successfully(tmp_path, monkeypatch):
         patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
         patch("auto_vllm.orchestrator.stop_server"),
         patch("auto_vllm.orchestrator.run_benchmarks",
-              side_effect=lambda c, *a, **kw: c.benchmarks),
+              side_effect=_bench_side_effect),
         patch("auto_vllm.orchestrator.run_eval",
               side_effect=lambda c, *a, **kw: c.evals),
     ):
@@ -49,9 +58,10 @@ def test_pipeline_no_recipe_raises():
 def test_pipeline_sorts_by_throughput(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     recipe = VLLMRecipe(provider="p", model="m", flags={"model": "m"}, source_url="")
+    baseline_c = make_candidate("baseline", 100, 0.7)
     slow = make_candidate("slow", 50, 0.9)
     fast = make_candidate("fast", 200, 0.5)
-    candidates = [slow, fast]
+    candidates = [baseline_c, slow, fast]
 
     captured = []
 
@@ -65,7 +75,7 @@ def test_pipeline_sorts_by_throughput(tmp_path, monkeypatch):
         patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
         patch("auto_vllm.orchestrator.stop_server"),
         patch("auto_vllm.orchestrator.run_benchmarks",
-              side_effect=lambda c, *a, **kw: c.benchmarks),
+              side_effect=_bench_side_effect),
         patch("auto_vllm.orchestrator.run_eval",
               side_effect=lambda c, *a, **kw: c.evals),
         patch("auto_vllm.orchestrator.generate_report", side_effect=fake_generate_report),
@@ -80,9 +90,10 @@ def test_pipeline_sorts_by_throughput(tmp_path, monkeypatch):
 def test_pipeline_sorts_by_eval_score_when_throughput_ties(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     recipe = VLLMRecipe(provider="p", model="m", flags={"model": "m"}, source_url="")
+    baseline_c = make_candidate("baseline", 80, 0.7)
     low_score = make_candidate("low-score", 100, 0.5)
     high_score = make_candidate("high-score", 100, 0.9)
-    candidates = [low_score, high_score]
+    candidates = [baseline_c, low_score, high_score]
 
     captured = []
 
@@ -96,7 +107,7 @@ def test_pipeline_sorts_by_eval_score_when_throughput_ties(tmp_path, monkeypatch
         patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
         patch("auto_vllm.orchestrator.stop_server"),
         patch("auto_vllm.orchestrator.run_benchmarks",
-              side_effect=lambda c, *a, **kw: c.benchmarks),
+              side_effect=_bench_side_effect),
         patch("auto_vllm.orchestrator.run_eval",
               side_effect=lambda c, *a, **kw: c.evals),
         patch("auto_vllm.orchestrator.generate_report", side_effect=fake_generate_report),

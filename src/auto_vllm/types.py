@@ -6,7 +6,7 @@ from typing import Optional
 class VLLMRecipe:
     provider: str
     model: str
-    flags: dict[str, str]
+    flags: dict[str, str | bool]
     source_url: str
 
     def to_serve_command(self) -> str:
@@ -27,7 +27,7 @@ class BenchmarkMetrics:
 @dataclass
 class BenchmarkResult:
     config_name: str
-    flags: dict[str, str]
+    flags: dict[str, str | bool]
     metrics: list[BenchmarkMetrics]
 
 
@@ -41,7 +41,7 @@ class EvalResult:
 @dataclass
 class Candidate:
     name: str
-    flags: dict[str, str]
+    flags: dict[str, str | bool]
     seed_config_name: str  # which prior config this was derived from
     reasoning: str
     benchmarks: list[BenchmarkMetrics] = field(default_factory=list)

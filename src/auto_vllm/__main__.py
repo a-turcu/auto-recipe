@@ -6,13 +6,26 @@ from .server import start_server, stop_server
 from .benchmark import run_benchmarks
 
 
+def _parse_optimize(args: list[str]) -> tuple[str, list[str]]:
+    optimize = "throughput"
+    if "--optimize" in args:
+        idx = args.index("--optimize")
+        if idx + 1 < len(args) and args[idx + 1] in ("throughput", "latency"):
+            optimize = args[idx + 1]
+            args = args[:idx] + args[idx + 2:]
+        else:
+            args.pop(idx)
+    return optimize, args
+
+
 def main():
     args = sys.argv[1:]
+    optimize, args = _parse_optimize(args)
     if len(args) >= 2 and args[0] == "recipe":
         provider_model = args[1]
         gpu = args[2] if len(args) > 2 else "auto"
         provider, model = provider_model.split("/", 1)
-        path = run_recipe_pipeline(provider, model, gpu)
+        path = run_recipe_pipeline(provider, model, gpu, optimize=optimize)
         print(f"Report: {path}")
     elif len(args) >= 3 and args[0] == "scrape":
         provider, model = args[1], args[2]
@@ -45,3 +58,6 @@ def main():
         print("  recipe <provider/model> [gpu]  - run full pipeline")
         print("  scrape <provider> <model>      - fetch recipe from recipes.vllm.ai")
         print("  bench <model> <ctx_lens>       - benchmark (e.g. 2048,8192)")
+        print("")
+        print("Global options:")
+        print("  --optimize throughput|latency  - optimize for metric (default: throughput)")

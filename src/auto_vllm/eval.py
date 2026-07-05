@@ -1,5 +1,6 @@
 import subprocess
 import json
+import sys
 from .types import Candidate, EvalResult
 
 
@@ -43,6 +44,7 @@ def run_eval(
                 score=score,
                 task=task,
             ))
-        except (subprocess.CalledProcessError, json.JSONDecodeError):
+        except (subprocess.CalledProcessError, json.JSONDecodeError) as e:
+            print(f"Warning: eval failed for task {task}: {e}", file=sys.stderr)
             continue
     return results

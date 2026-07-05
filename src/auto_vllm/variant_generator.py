@@ -7,10 +7,11 @@ def generate_variants(
     gpu: str,
     model_card: dict,
 ) -> list[Candidate]:
+    model_id = f"{baseline.provider}/{baseline.model}"
     candidates = [
         Candidate(
             name="baseline",
-            flags=dict(baseline.flags),
+            flags={"model": model_id, **baseline.flags},
             seed_config_name="",
             reasoning="Stock recipe from recipes.vllm.ai",
         )
@@ -24,7 +25,7 @@ def generate_variants(
         if flag_name in baseline.flags:
             continue  # already set, skip
 
-        variant_flags = dict(baseline.flags)
+        variant_flags = {"model": model_id, **baseline.flags}
         variant_flags[flag_name] = value
         candidates.append(
             Candidate(
@@ -38,6 +39,12 @@ def generate_variants(
     return candidates
 
 
+def _avg_throughput(c: Candidate) -> float:
+    if not c.benchmarks:
+        return 0.0
+    return sum(m.throughput_req_per_s for m in c.benchmarks) / len(c.benchmarks)
+
+
 def refine_from_best(
     candidates: list[Candidate],
     gpu: str,
@@ -48,7 +55,7 @@ def refine_from_best(
 
     best = max(
         [c for c in candidates if c.benchmarks],
-        key=lambda c: c.benchmarks[0].throughput_req_per_s,
+        key=_avg_throughput,
         default=None,
     )
     if best is None:
