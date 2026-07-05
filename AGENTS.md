@@ -2,7 +2,7 @@
 
 ## Project state
 
-Pre-alpha research repo — no source code, build system, tests, or CI yet. All content is markdown research documents. Once code exists, update this file.
+Active development repo — source code and tests exist alongside research docs.
 
 ## Key documents
 
@@ -15,14 +15,10 @@ Pre-alpha research repo — no source code, build system, tests, or CI yet. All 
 | `research/llm-inference-performance.md` | Performance parameters (TTFT, TPOT, throughput) and what influences them (hardware, quantization, parallelism, scheduling, attention backend) |
 | `research/dgx-spark-blog-learnings.md` | Hardware-specific lessons from DGX Spark — unified memory vs dedicated VRAM matters; GB10-specific constraints |
 | `todo.md` | 3 open questions — narrowing search space, vllm bench sweep, flag inference from model/GPU |
-
-## What's not here (yet)
-
-- No source code — this is a planning repo
-- No package manifest, config files, or lockfiles
-- No tests, CI, or linting
-- No git repo (no `.git/`)
-- No README
+| `src/auto_vllm/types.py` | Data types: VLLMRecipe, Candidate, BenchmarkMetrics, etc. |
+| `src/auto_vllm/heuristics.py` | Heuristic flag suggestions (MoE, KV cache, batch size, mem util) |
+| `src/auto_vllm/variant_generator.py` | Config variant generation from baseline + heuristics |
+| `src/auto_vllm/scraper.py` | Recipe scraper for recipes.vllm.ai |
 
 ## Important context from research
 
