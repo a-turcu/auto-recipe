@@ -17,7 +17,7 @@ def generate_variants(
     ]
 
     for heuristic in ALL_HEURISTICS:
-        result = heuristic(baseline.flags, gpu)
+        result = heuristic(baseline.flags, gpu, model_card=model_card)
         if result is None:
             continue
         flag_name, value, reasoning = result
