@@ -13,4 +13,4 @@ def main():
             print("Recipe not found", file=sys.stderr)
             sys.exit(1)
     else:
-        print("auto-vllm: recipe pipeline")
+        print("auto-vllm: recipe pipeline. Subcommands: scrape <provider> <model>")
