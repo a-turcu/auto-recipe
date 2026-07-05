@@ -1,0 +1,105 @@
+import os
+from unittest.mock import patch, MagicMock
+from auto_vllm.types import VLLMRecipe, Candidate, BenchmarkMetrics, EvalResult
+from auto_vllm.orchestrator import run_recipe_pipeline
+
+
+def make_candidate(name: str, throughput: float, score: float = 0.7) -> Candidate:
+    return Candidate(
+        name=name,
+        flags={"model": "test-model"},
+        seed_config_name="baseline" if name != "baseline" else "",
+        reasoning="test",
+        benchmarks=[BenchmarkMetrics(
+            context_length=2048, throughput_req_per_s=throughput,
+            ttft_ms=10, tpot_ms=5,
+        )],
+        evals=[EvalResult(config_name=name, score=score, task="mmlu")],
+    )
+
+
+def test_pipeline_runs_successfully(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    recipe = VLLMRecipe(provider="p", model="m", flags={"model": "m"}, source_url="")
+    candidates = [make_candidate("baseline", 100), make_candidate("var-1", 120)]
+
+    with (
+        patch("auto_vllm.orchestrator.scrape_recipe", return_value=recipe),
+        patch("auto_vllm.orchestrator.generate_variants", return_value=candidates),
+        patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
+        patch("auto_vllm.orchestrator.stop_server"),
+        patch("auto_vllm.orchestrator.run_benchmarks",
+              side_effect=lambda c, *a, **kw: c.benchmarks),
+        patch("auto_vllm.orchestrator.run_eval",
+              side_effect=lambda c, *a, **kw: c.evals),
+    ):
+        path = run_recipe_pipeline("p", "m", "H100")
+
+    assert path.endswith(".md")
+    assert os.path.exists(path)
+
+
+def test_pipeline_no_recipe_raises():
+    with patch("auto_vllm.orchestrator.scrape_recipe", return_value=None):
+        import pytest
+        with pytest.raises(ValueError, match="No recipe found"):
+            run_recipe_pipeline("p", "m", "H100")
+
+
+def test_pipeline_sorts_by_throughput(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    recipe = VLLMRecipe(provider="p", model="m", flags={"model": "m"}, source_url="")
+    slow = make_candidate("slow", 50, 0.9)
+    fast = make_candidate("fast", 200, 0.5)
+    candidates = [slow, fast]
+
+    captured = []
+
+    def fake_generate_report(cs, *a, **kw):
+        captured[:] = [c.name for c in cs]
+        return "# report"
+
+    with (
+        patch("auto_vllm.orchestrator.scrape_recipe", return_value=recipe),
+        patch("auto_vllm.orchestrator.generate_variants", return_value=candidates),
+        patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
+        patch("auto_vllm.orchestrator.stop_server"),
+        patch("auto_vllm.orchestrator.run_benchmarks",
+              side_effect=lambda c, *a, **kw: c.benchmarks),
+        patch("auto_vllm.orchestrator.run_eval",
+              side_effect=lambda c, *a, **kw: c.evals),
+        patch("auto_vllm.orchestrator.generate_report", side_effect=fake_generate_report),
+    ):
+        path = run_recipe_pipeline("p", "m", "H100")
+
+    assert captured == ["fast", "slow"], f"Expected fast first, got {captured}"
+
+
+def test_pipeline_sorts_by_eval_score_when_throughput_ties(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    recipe = VLLMRecipe(provider="p", model="m", flags={"model": "m"}, source_url="")
+    low_score = make_candidate("low-score", 100, 0.5)
+    high_score = make_candidate("high-score", 100, 0.9)
+    candidates = [low_score, high_score]
+
+    captured = []
+
+    def fake_generate_report(cs, *a, **kw):
+        captured[:] = [c.name for c in cs]
+        return "# report"
+
+    with (
+        patch("auto_vllm.orchestrator.scrape_recipe", return_value=recipe),
+        patch("auto_vllm.orchestrator.generate_variants", return_value=candidates),
+        patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
+        patch("auto_vllm.orchestrator.stop_server"),
+        patch("auto_vllm.orchestrator.run_benchmarks",
+              side_effect=lambda c, *a, **kw: c.benchmarks),
+        patch("auto_vllm.orchestrator.run_eval",
+              side_effect=lambda c, *a, **kw: c.evals),
+        patch("auto_vllm.orchestrator.generate_report", side_effect=fake_generate_report),
+    ):
+        path = run_recipe_pipeline("p", "m", "H100")
+
+    assert captured == ["high-score", "low-score"], \
+        f"Expected higher eval score first, got {captured}"
