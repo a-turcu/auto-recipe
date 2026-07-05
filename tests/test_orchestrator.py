@@ -72,7 +72,9 @@ def test_pipeline_sorts_by_throughput(tmp_path, monkeypatch):
     ):
         path = run_recipe_pipeline("p", "m", "H100")
 
-    assert captured == ["fast", "slow"], f"Expected fast first, got {captured}"
+    assert captured.index("fast") < captured.index("slow"), \
+        f"Expected fast before slow, got {captured}"
+    assert any(c.startswith("refine-") for c in captured)
 
 
 def test_pipeline_sorts_by_eval_score_when_throughput_ties(tmp_path, monkeypatch):
@@ -101,5 +103,6 @@ def test_pipeline_sorts_by_eval_score_when_throughput_ties(tmp_path, monkeypatch
     ):
         path = run_recipe_pipeline("p", "m", "H100")
 
-    assert captured == ["high-score", "low-score"], \
-        f"Expected higher eval score first, got {captured}"
+    assert captured.index("high-score") < captured.index("low-score"), \
+        f"Expected high-score before low-score, got {captured}"
+    assert any(c.startswith("refine-") for c in captured)

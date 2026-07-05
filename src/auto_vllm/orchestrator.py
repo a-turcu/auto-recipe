@@ -1,7 +1,7 @@
 import os
 from datetime import datetime
 from .scraper import scrape_recipe
-from .variant_generator import generate_variants
+from .variant_generator import generate_variants, refine_from_best
 from .benchmark import run_benchmarks
 from .eval import run_eval
 from .reporter import generate_report
@@ -38,9 +38,19 @@ def run_recipe_pipeline(
         finally:
             stop_server(proc)
 
-    # Phase 4: rank by throughput (desc), then eval score (desc)
-    # TODO: Phase 4 refinement loop — iteratively improve top candidate
-    # using refine_from_best() once implemented (Task 9).
+    # Phase 4: refinement if best beats baseline
+    if len(candidates) > 1 and candidates[1].benchmarks:
+        refined = refine_from_best(candidates, gpu)
+        for c in refined:
+            proc = start_server(c, port=port)
+            try:
+                c.benchmarks = run_benchmarks(c, context_lengths, port=port)
+                c.evals = run_eval(c, tasks=eval_tasks, port=port)
+            finally:
+                stop_server(proc)
+        candidates.extend(refined)
+
+    # Re-rank
     candidates.sort(
         key=lambda c: (
             -(c.benchmarks[0].throughput_req_per_s if c.benchmarks else 0),

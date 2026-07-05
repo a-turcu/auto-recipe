@@ -4,7 +4,7 @@ from auto_vllm.heuristics import (
     moe_overclock,
 )
 from auto_vllm.types import VLLMRecipe, Candidate
-from auto_vllm.variant_generator import generate_variants
+from auto_vllm.variant_generator import generate_variants, refine_from_best
 
 
 def test_generate_variants_returns_baseline_plus_variants():
@@ -70,3 +70,29 @@ def test_gpu_memory_utilization_handles_bad_value():
 def test_gpu_memory_utilization_handles_missing_key():
     result = gpu_memory_utilization({}, "H100")
     assert result is not None
+
+
+def test_refine_from_best_generates_refinements():
+    from auto_vllm.types import BenchmarkMetrics
+
+    candidates = [
+        Candidate(name="baseline", flags={}, seed_config_name="", reasoning=""),
+        Candidate(
+            name="var-1",
+            flags={"kv-cache-dtype": "fp8"},
+            seed_config_name="baseline",
+            reasoning="test",
+            benchmarks=[BenchmarkMetrics(context_length=2048, throughput_req_per_s=100, ttft_ms=0, tpot_ms=0)],
+        ),
+        Candidate(
+            name="var-2",
+            flags={"max-num-seqs": "512"},
+            seed_config_name="baseline",
+            reasoning="test",
+            benchmarks=[BenchmarkMetrics(context_length=2048, throughput_req_per_s=200, ttft_ms=0, tpot_ms=0)],
+        ),
+    ]
+    refined = refine_from_best(candidates, "H100")
+    assert len(refined) >= 1
+    assert refined[0].name.startswith("refine-")
+    assert refined[0].seed_config_name == "var-2"  # best throughput
