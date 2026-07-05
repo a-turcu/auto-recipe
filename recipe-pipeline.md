@@ -1,5 +1,7 @@
 # Recipe Pipeline — Agent Workflow
 
+> This workflow is automated via `auto-vllm recipe <model> [gpu]`.
+
 When asked to create a recipe for a model, follow these steps in order.
 
 ## Phase 1 — Baseline (stock vLLM recipe)

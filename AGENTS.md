@@ -2,7 +2,9 @@
 
 ## Project state
 
-Active development repo — source code and tests exist alongside research docs.
+Source code exists at `src/auto_vllm/`. Tests in `tests/`.
+
+This is an active development repo — source code and tests exist alongside research docs.
 
 ## Key documents
 
@@ -19,6 +21,20 @@ Active development repo — source code and tests exist alongside research docs.
 | `src/auto_vllm/heuristics.py` | Heuristic flag suggestions (MoE, KV cache, batch size, mem util) |
 | `src/auto_vllm/variant_generator.py` | Config variant generation from baseline + heuristics |
 | `src/auto_vllm/scraper.py` | Recipe scraper for recipes.vllm.ai |
+| `src/auto_vllm/server.py` | vLLM server lifecycle management |
+| `src/auto_vllm/benchmark.py` | Benchmark runner (`vllm bench`) |
+| `src/auto_vllm/eval.py` | Quality evaluation (`lm-eval`) |
+| `src/auto_vllm/reporter.py` | Ranked config report generation |
+| `src/auto_vllm/orchestrator.py` | Orchestrator — runs the full pipeline |
+| `src/auto_vllm/__main__.py` | CLI entrypoint |
+
+## CLI
+
+- `auto-vllm recipe <provider/model> [gpu]` — discover and benchmark configs for a model on optional GPU type
+
+## Build system
+
+- Pip-installable via `pip install -e .`
 
 ## Important context from research
 
