@@ -49,10 +49,11 @@ def test_invalid_method_error():
     """Calling an unknown method returns an error."""
     result = _send_request("bogus_method", {})
     assert "error" in result, f"Expected error, got: {result}"
+    assert result["error"]["code"] == -32601
 
 
 def test_missing_jsonrpc_field():
-    """Missing jsonrpc field returns parse error."""
+    """Missing jsonrpc field returns Invalid Request error."""
     proc = subprocess.run(
         [sys.executable, "-m", "auto_recipe.mcp_server"],
         input=json.dumps({"id": 1, "method": "tools/list"}),

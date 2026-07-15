@@ -1,13 +1,13 @@
 """MCP server for auto-recipe — exposes recipe discovery tools via stdio JSON-RPC.
 
 Usage: python -m auto_recipe.mcp_server
-Reads one JSON-RPC request from stdin, writes response to stdout, exits.
+Reads JSON-RPC messages from stdin until EOF, writing responses to stdout.
 """
 
 import json
 import sys
 import traceback
-from typing import Any
+from typing import Any, Callable
 
 from .scraper import scrape_recipe as _scrape_recipe
 from .orchestrator import run_recipe_pipeline
@@ -70,7 +70,7 @@ TOOLS = [
     },
 ]
 
-TOOL_HANDLERS: dict[str, callable] = {}
+TOOL_HANDLERS: dict[str, Callable] = {}
 
 
 def register(name: str):
