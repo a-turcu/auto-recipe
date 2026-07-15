@@ -4,16 +4,29 @@
 
 When asked to create a recipe for a model, follow these steps in order.
 
+## Pre-Flight — Memory Check
+
+1. Fetch model `config.json` from HuggingFace to determine architecture (dense
+   vs MoE, layers, hidden size, KV heads). Use an override table for known
+   models where config-based parameter counting is imprecise (e.g., DeepSeek-R1
+   is 671B MoE).
+2. Estimate VRAM: `weights (params × bytes_per_param) + KV_cache (2 × layers ×
+   kv_heads × head_dim × 2 × ctx × batch) + 2.5 GB overhead`, divided by
+   `gpu-memory-utilization`.
+3. Compare against GPU VRAM from lookup table (H100=80 GB, H200=141 GB, etc.).
+4. Compute minimum GPUs needed for tensor parallelism.
+5. If it doesn't fit: print required vs available VRAM, suggest more GPUs or
+   lower precision, and abort.
+6. If unknown model/GPU: log a warning and proceed (non-blocking).
+
 ## Phase 1 — Baseline (stock vLLM recipe)
 
 1. Fetch the model's recipe from `recipes.vllm.ai/<provider>/<model>`. Extract
    the `vllm serve` command and all flags.
-2. Validate the recipe fits GPU memory. If it OOMs, reduce `--max-model-len`
-   or adjust `--gpu-memory-utilization`.
-3. Start server with stock flags.
-4. Run `vllm bench` → throughput/latency at all feasible context lengths.
-5. Run `lm-eval` → quality at default/max context length.
-6. Shut down server. Save as candidate 0 (baseline).
+2. Start server with stock flags.
+3. Run `vllm bench` → throughput/latency at all feasible context lengths.
+4. Run `lm-eval` → quality at default/max context length.
+5. Shut down server. Save as candidate 0 (baseline).
 
 ## Phase 2 — Variant Generation
 
