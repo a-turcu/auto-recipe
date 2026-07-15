@@ -7,6 +7,7 @@ from .benchmark import run_benchmarks
 from .eval import run_eval
 from .reporter import generate_report
 from .server import start_server, stop_server
+from .memory import check_fit, get_model_card
 from .types import Candidate
 
 
@@ -36,6 +37,16 @@ def run_recipe_pipeline(
         context_lengths = [2048, 8192]
     if eval_tasks is None:
         eval_tasks = ["mmlu"]
+
+    model_id = f"{provider}/{model}"
+    try:
+        result = check_fit(model_id, gpu, ctx_len=max(context_lengths))
+        if not result.fits:
+            print(f"Pre-flight check: {result.message}", file=sys.stderr)
+            return ""
+        print(f"Pre-flight check: {result.message}", file=sys.stderr)
+    except Exception as e:
+        print(f"Pre-flight check: could not determine fit ({e}), proceeding", file=sys.stderr)
 
     recipe = scrape_recipe(provider, model)
     if recipe is None:
