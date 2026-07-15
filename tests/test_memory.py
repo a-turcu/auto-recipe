@@ -1,4 +1,4 @@
-from auto_vllm.memory import (
+from auto_recipe.memory import (
     get_gpu_vram,
     estimate_vram,
     check_fit,

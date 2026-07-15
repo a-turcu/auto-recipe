@@ -1,5 +1,5 @@
 [project]
-name = "auto-vllm"
+name = "auto-recipe"
 version = "0.1.0"
 description = "Automated vLLM recipe discovery via iterative benchmarking"
 requires-python = ">=3.11"
@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.scripts]
-auto-vllm = "auto_vllm.__main__:main"
+auto-recipe = "auto_recipe.__main__:main"
 
 [build-system]
 requires = ["setuptools>=68"]

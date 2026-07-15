@@ -1,5 +1,5 @@
-from auto_vllm.reporter import generate_report
-from auto_vllm.types import Candidate, BenchmarkMetrics, EvalResult
+from auto_recipe.reporter import generate_report
+from auto_recipe.types import Candidate, BenchmarkMetrics, EvalResult
 
 
 def test_generate_report_has_tables():

@@ -1,8 +1,8 @@
 import pytest
 import requests
 
-from auto_vllm.types import VLLMRecipe
-from auto_vllm.scraper import list_models, scrape_recipe, _extract_flags
+from auto_recipe.types import VLLMRecipe
+from auto_recipe.scraper import list_models, scrape_recipe, _extract_flags
 
 SAMPLE_HTML = """<pre><code class="language-bash">vllm serve deepseek-ai/DeepSeek-R1-0528 \\
   --trust-remote-code \\

@@ -1,6 +1,6 @@
 import pytest
-from auto_vllm.types import Candidate
-from auto_vllm.eval import build_eval_command
+from auto_recipe.types import Candidate
+from auto_recipe.eval import build_eval_command
 
 
 # --- eval command construction ---
@@ -60,7 +60,7 @@ def test_build_eval_command_with_num_fewshot():
 
 @pytest.mark.skip(reason="requires lm-eval installation and GPU")
 def test_run_eval_returns_scores():
-    from auto_vllm.eval import run_eval
+    from auto_recipe.eval import run_eval
     candidate = Candidate(
         name="test",
         flags={},

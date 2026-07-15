@@ -1,7 +1,7 @@
 import pytest
-from auto_vllm.types import Candidate
-from auto_vllm.server import build_serve_command, start_server, stop_server
-from auto_vllm.benchmark import build_bench_command
+from auto_recipe.types import Candidate
+from auto_recipe.server import build_serve_command, start_server, stop_server
+from auto_recipe.benchmark import build_bench_command
 
 
 # --- server command construction ---
@@ -122,7 +122,7 @@ def test_start_stop_server():
 
 @pytest.mark.skip(reason="requires GPU and vllm installation")
 def test_run_benchmarks_returns_metrics():
-    from auto_vllm.benchmark import run_benchmarks
+    from auto_recipe.benchmark import run_benchmarks
     metrics = run_benchmarks(
         Candidate(name="test", flags={"model": "deepseek-ai/DeepSeek-R1-Distill-Qwen-1.5B", "dtype": "half"}, seed_config_name="", reasoning="test"),
         context_lengths=[2048],

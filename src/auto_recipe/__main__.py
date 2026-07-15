@@ -53,7 +53,7 @@ def main():
         finally:
             stop_server(proc)
     else:
-        print("auto-vllm: recipe pipeline")
+        print("auto-recipe: recipe pipeline")
         print("Subcommands:")
         print("  recipe <provider/model> [gpu]  - run full pipeline")
         print("  scrape <provider> <model>      - fetch recipe from recipes.vllm.ai")

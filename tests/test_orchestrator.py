@@ -1,7 +1,7 @@
 import os
 from unittest.mock import patch, MagicMock
-from auto_vllm.types import VLLMRecipe, Candidate, BenchmarkMetrics, EvalResult
-from auto_vllm.orchestrator import run_recipe_pipeline
+from auto_recipe.types import VLLMRecipe, Candidate, BenchmarkMetrics, EvalResult
+from auto_recipe.orchestrator import run_recipe_pipeline
 
 
 def _bench_side_effect(c, *a, **kw):
@@ -33,13 +33,13 @@ def test_pipeline_runs_successfully(tmp_path, monkeypatch):
     candidates = [make_candidate("baseline", 100), make_candidate("var-1", 120)]
 
     with (
-        patch("auto_vllm.orchestrator.scrape_recipe", return_value=recipe),
-        patch("auto_vllm.orchestrator.generate_variants", return_value=candidates),
-        patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
-        patch("auto_vllm.orchestrator.stop_server"),
-        patch("auto_vllm.orchestrator.run_benchmarks",
+        patch("auto_recipe.orchestrator.scrape_recipe", return_value=recipe),
+        patch("auto_recipe.orchestrator.generate_variants", return_value=candidates),
+        patch("auto_recipe.orchestrator.start_server", return_value=MagicMock()),
+        patch("auto_recipe.orchestrator.stop_server"),
+        patch("auto_recipe.orchestrator.run_benchmarks",
               side_effect=_bench_side_effect),
-        patch("auto_vllm.orchestrator.run_eval",
+        patch("auto_recipe.orchestrator.run_eval",
               side_effect=lambda c, *a, **kw: c.evals),
     ):
         path = run_recipe_pipeline("p", "m", "H100")
@@ -49,7 +49,7 @@ def test_pipeline_runs_successfully(tmp_path, monkeypatch):
 
 
 def test_pipeline_no_recipe_raises():
-    with patch("auto_vllm.orchestrator.scrape_recipe", return_value=None):
+    with patch("auto_recipe.orchestrator.scrape_recipe", return_value=None):
         import pytest
         with pytest.raises(ValueError, match="No recipe found"):
             run_recipe_pipeline("p", "m", "H100")
@@ -70,15 +70,15 @@ def test_pipeline_sorts_by_throughput(tmp_path, monkeypatch):
         return "# report"
 
     with (
-        patch("auto_vllm.orchestrator.scrape_recipe", return_value=recipe),
-        patch("auto_vllm.orchestrator.generate_variants", return_value=candidates),
-        patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
-        patch("auto_vllm.orchestrator.stop_server"),
-        patch("auto_vllm.orchestrator.run_benchmarks",
+        patch("auto_recipe.orchestrator.scrape_recipe", return_value=recipe),
+        patch("auto_recipe.orchestrator.generate_variants", return_value=candidates),
+        patch("auto_recipe.orchestrator.start_server", return_value=MagicMock()),
+        patch("auto_recipe.orchestrator.stop_server"),
+        patch("auto_recipe.orchestrator.run_benchmarks",
               side_effect=_bench_side_effect),
-        patch("auto_vllm.orchestrator.run_eval",
+        patch("auto_recipe.orchestrator.run_eval",
               side_effect=lambda c, *a, **kw: c.evals),
-        patch("auto_vllm.orchestrator.generate_report", side_effect=fake_generate_report),
+        patch("auto_recipe.orchestrator.generate_report", side_effect=fake_generate_report),
     ):
         path = run_recipe_pipeline("p", "m", "H100")
 
@@ -102,15 +102,15 @@ def test_pipeline_sorts_by_eval_score_when_throughput_ties(tmp_path, monkeypatch
         return "# report"
 
     with (
-        patch("auto_vllm.orchestrator.scrape_recipe", return_value=recipe),
-        patch("auto_vllm.orchestrator.generate_variants", return_value=candidates),
-        patch("auto_vllm.orchestrator.start_server", return_value=MagicMock()),
-        patch("auto_vllm.orchestrator.stop_server"),
-        patch("auto_vllm.orchestrator.run_benchmarks",
+        patch("auto_recipe.orchestrator.scrape_recipe", return_value=recipe),
+        patch("auto_recipe.orchestrator.generate_variants", return_value=candidates),
+        patch("auto_recipe.orchestrator.start_server", return_value=MagicMock()),
+        patch("auto_recipe.orchestrator.stop_server"),
+        patch("auto_recipe.orchestrator.run_benchmarks",
               side_effect=_bench_side_effect),
-        patch("auto_vllm.orchestrator.run_eval",
+        patch("auto_recipe.orchestrator.run_eval",
               side_effect=lambda c, *a, **kw: c.evals),
-        patch("auto_vllm.orchestrator.generate_report", side_effect=fake_generate_report),
+        patch("auto_recipe.orchestrator.generate_report", side_effect=fake_generate_report),
     ):
         path = run_recipe_pipeline("p", "m", "H100")
 

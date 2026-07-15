@@ -1,10 +1,10 @@
-from auto_vllm.heuristics import (
+from auto_recipe.heuristics import (
     gpu_memory_utilization,
     max_num_seqs_boost,
     moe_overclock,
 )
-from auto_vllm.types import VLLMRecipe, Candidate
-from auto_vllm.variant_generator import generate_variants, refine_from_best
+from auto_recipe.types import VLLMRecipe, Candidate
+from auto_recipe.variant_generator import generate_variants, refine_from_best
 
 
 def test_generate_variants_returns_baseline_plus_variants():
@@ -73,7 +73,7 @@ def test_gpu_memory_utilization_handles_missing_key():
 
 
 def test_refine_from_best_generates_refinements():
-    from auto_vllm.types import BenchmarkMetrics
+    from auto_recipe.types import BenchmarkMetrics
 
     candidates = [
         Candidate(name="baseline", flags={}, seed_config_name="", reasoning=""),
