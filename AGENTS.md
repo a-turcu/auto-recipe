@@ -27,6 +27,7 @@ This is an active development repo — source code and tests exist alongside res
 | `src/auto_recipe/reporter.py` | Ranked config report generation |
 | `src/auto_recipe/orchestrator.py` | Orchestrator — runs the full pipeline |
 | `src/auto_recipe/__main__.py` | CLI entrypoint |
+| `src/auto_recipe/mcp_server.py` | MCP server — exposes recipe tools to AI agents |
 
 ## CLI
 
