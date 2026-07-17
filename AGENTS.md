@@ -27,7 +27,8 @@ This is an active development repo — source code and tests exist alongside res
 | `src/auto_recipe/reporter.py` | Ranked config report generation |
 | `src/auto_recipe/orchestrator.py` | Orchestrator — runs the full pipeline |
 | `src/auto_recipe/__main__.py` | CLI entrypoint |
-| `src/auto_recipe/mcp_server.py` | MCP server — exposes recipe tools to AI agents |
+| `src/auto_recipe/mcp_server.py` | MCP server — exposes recipe tools to AI agents (4 tools: scrape_recipe, generate_variants, benchmark_config, report_results) |
+| `Dockerfile` | Builds `auto-recipe` image on `vllm/vllm-openai:v0.25.1` + `lm_eval` + `openai` |
 
 ## CLI
 
@@ -35,7 +36,8 @@ This is an active development repo — source code and tests exist alongside res
 
 ## Build system
 
-- Pip-installable via `pip install -e .`
+- The `auto-recipe` Docker image auto-builds on first use via `start_server()` in `server.py`. No manual build needed.
+- Pip-installable via `pip install -e .` (only the MCP server, not vLLM)
 
 ## Important context from research
 
@@ -47,6 +49,14 @@ This is an active development repo — source code and tests exist alongside res
 ## Research workflow rules
 
 When asked to research a blog, website, or external source and save findings, **report only what the source says**. Do not add interpretations, comparisons to our research, recommendations, or editorial framing. Analysis and conclusions go in a separate section or file, labeled as such.
+
+## vLLM runtime
+
+vLLM runs in Docker using the `auto-recipe` image (built from `Dockerfile`, layered on `vllm/vllm-openai:v0.25.1`). Do not install vLLM as a pip package — the `build_serve_command` in `server.py` generates the `docker run` command. The image auto-builds on first use.
+
+## Config discovery
+
+When looking at other projects on this machine for reference (e.g., config patterns), look for their config files — not their implementation code. Do not adopt another project's implementation approach.
 
 ## When this file should be updated
 

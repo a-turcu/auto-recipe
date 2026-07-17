@@ -10,8 +10,12 @@ import traceback
 from typing import Any, Callable
 
 from .scraper import scrape_recipe as _scrape_recipe
-from .orchestrator import run_recipe_pipeline
-from .types import Candidate
+from .variant_generator import generate_variants as _generate_variants
+from .types import Candidate, VLLMRecipe
+from .server import start_server, stop_server
+from .benchmark import run_benchmarks
+from .eval import run_eval
+from .reporter import generate_report
 
 # ── Tool definitions ──────────────────────────────────────────────────
 
@@ -29,43 +33,72 @@ TOOLS = [
         },
     },
     {
-        "name": "benchmark_config",
-        "description": "Start a vLLM server with given flags and run benchmarks",
+        "name": "generate_variants",
+        "description": "Generate tuned config variants from a baseline recipe and GPU type",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "model": {"type": "string", "description": "Full model ID (e.g. meta/Llama-3.1-8B)"},
+                "provider": {"type": "string", "description": "HF provider/org"},
+                "model": {"type": "string", "description": "Model name"},
+                "baseline_flags": {
+                    "type": "object",
+                    "description": "Baseline flags from scrape_recipe (key-value pairs)",
+                },
+                "gpu": {
+                    "type": "string",
+                    "description": "GPU type (default: auto-detect)",
+                },
+            },
+            "required": ["provider", "model", "baseline_flags"],
+        },
+    },
+    {
+        "name": "benchmark_config",
+        "description": "Start a vLLM server with given flags, run benchmarks and optional quality eval",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "model": {"type": "string", "description": "Full model ID (e.g. Qwen/Qwen3.6-35B-A3B-FP8)"},
+                "config_name": {"type": "string", "description": "Name for this config (e.g. baseline, var-1)"},
                 "flags": {"type": "object", "description": "vLLM serve flags as key-value pairs"},
                 "context_lengths": {
                     "type": "array",
                     "items": {"type": "integer"},
                     "description": "Context lengths to benchmark (default [2048, 8192])",
                 },
+                "eval_tasks": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "lm-eval tasks to run (default: none)",
+                },
+                "port": {
+                    "type": "integer",
+                    "description": "Port for the vLLM server (default: 8000)",
+                },
             },
-            "required": ["model", "flags"],
+            "required": ["model", "config_name", "flags"],
         },
     },
     {
-        "name": "find_best_recipe",
-        "description": "Run full pipeline: scrape recipe, generate variants, benchmark, eval, produce ranked report",
+        "name": "report_results",
+        "description": "Produce a ranked report from collected benchmark and eval data",
         "inputSchema": {
             "type": "object",
             "properties": {
-                "provider": {"type": "string", "description": "HF provider/org"},
-                "model": {"type": "string", "description": "Model name"},
-                "gpu": {"type": "string", "description": "GPU type (default: auto-detect)"},
+                "candidates": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "List of candidate configs with their metrics and evals",
+                },
+                "model_id": {"type": "string", "description": "Full model ID"},
+                "gpu": {"type": "string", "description": "GPU type"},
                 "optimize": {
                     "type": "string",
                     "enum": ["throughput", "latency"],
                     "description": "Optimization objective (default: throughput)",
                 },
-                "context_lengths": {
-                    "type": "array",
-                    "items": {"type": "integer"},
-                    "description": "Context lengths to benchmark",
-                },
             },
-            "required": ["provider", "model"],
+            "required": ["candidates", "model_id", "gpu"],
         },
     },
 ]
@@ -104,11 +137,7 @@ def write_message(msg: dict):
 
 @register("scrape_recipe")
 def handle_scrape_recipe(args: dict) -> dict:
-    """Fetch a vLLM recipe from recipes.vllm.ai.
-
-    Example:
-        {"provider": "meta", "model": "Llama-3.1-8B"}
-    """
+    """Fetch a vLLM recipe from recipes.vllm.ai."""
     provider = args["provider"]
     model = args["model"]
     recipe = _scrape_recipe(provider, model)
@@ -123,65 +152,147 @@ def handle_scrape_recipe(args: dict) -> dict:
     }
 
 
+@register("generate_variants")
+def handle_generate_variants(args: dict) -> dict:
+    """Generate tuned config variants from baseline + GPU heuristics."""
+    provider = args["provider"]
+    model = args["model"]
+    baseline_flags = args["baseline_flags"]
+    gpu = args.get("gpu", "auto")
+
+    # Reconstruct a VLLMRecipe from the baseline flags the agent provides
+    baseline = VLLMRecipe(
+        provider=provider,
+        model=model,
+        flags={k: v for k, v in baseline_flags.items()},
+        source_url="",
+    )
+
+    # Build a model_card dict from model name heuristics
+    model_id = f"{provider}/{model}"
+    model_card = {"arch": "dense", "params_b": 0}
+    if "MoE" in model or "A3B" in model or "A2.7B" in model:
+        model_card["arch"] = "moe"
+
+    candidates = _generate_variants(baseline, gpu, model_card=model_card)
+
+    return {
+        "candidates": [
+            {
+                "name": c.name,
+                "flags": {k: str(v) if not isinstance(v, str) else v for k, v in c.flags.items() if k != "model"},
+                "model": c.flags.get("model", model_id),
+                "reasoning": c.reasoning,
+            }
+            for c in candidates
+        ],
+    }
+
+
 @register("benchmark_config")
 def handle_benchmark_config(args: dict) -> dict:
-    """Start a vLLM server with given flags and run benchmarks.
-
-    Example:
-        {"model": "meta/Llama-3.1-8B", "flags": {"kv-cache-dtype": "fp8"}, "context_lengths": [2048, 8192]}
-    """
-    from .server import start_server, stop_server
-    from .benchmark import run_benchmarks
+    """Start a vLLM server, run benchmarks and optional eval, return results."""
     model = args["model"]
+    config_name = args["config_name"]
     flags = args.get("flags", {})
     context_lengths = args.get("context_lengths", [2048, 8192])
+    eval_tasks = args.get("eval_tasks")
+    port = args.get("port", 8000)
+
     candidate = Candidate(
-        name="mcp-bench",
+        name=config_name,
         flags={"model": model, **flags},
         seed_config_name="",
         reasoning="MCP benchmark_config call",
     )
-    proc = start_server(candidate)
+
+    container_name = f"auto-recipe-{port}"
+
+    proc = start_server(candidate, port=port, name=container_name)
     if proc is None:
         raise RuntimeError("Server failed to start")
+
     try:
-        metrics = run_benchmarks(candidate, context_lengths)
+        metrics = run_benchmarks(candidate, context_lengths, port=port)
+        metrics_data = [
+            {
+                "context_length": m.context_length,
+                "throughput_req_per_s": m.throughput_req_per_s,
+                "ttft_ms": m.ttft_ms,
+                "tpot_ms": m.tpot_ms,
+            }
+            for m in metrics
+        ]
+
+        evals_data = []
+        if eval_tasks:
+            evals = run_eval(candidate, tasks=eval_tasks, port=port)
+            evals_data = [
+                {"task": e.task, "score": e.score}
+                for e in evals
+            ]
+
         return {
+            "config_name": config_name,
             "model": model,
-            "metrics": [
-                {
-                    "context_length": m.context_length,
-                    "throughput_req_per_s": m.throughput_req_per_s,
-                    "ttft_ms": m.ttft_ms,
-                    "tpot_ms": m.tpot_ms,
-                }
-                for m in metrics
-            ],
+            "metrics": metrics_data,
+            "evals": evals_data,
         }
     finally:
-        stop_server(proc)
+        stop_server(proc, name=container_name)
 
 
-@register("find_best_recipe")
-def handle_find_best_recipe(args: dict) -> dict:
-    """Run full pipeline: scrape recipe, generate variants, benchmark, eval, produce ranked report.
-
-    Example:
-        {"provider": "meta", "model": "Llama-3.1-8B", "gpu": "H100", "optimize": "throughput"}
-    """
-    provider = args["provider"]
-    model = args["model"]
-    gpu = args.get("gpu", "auto")
+@register("report_results")
+def handle_report_results(args: dict) -> dict:
+    """Produce a ranked report from collected benchmark/eval data."""
+    candidates_data = args["candidates"]
+    model_id = args["model_id"]
+    gpu = args["gpu"]
     optimize = args.get("optimize", "throughput")
-    context_lengths = args.get("context_lengths")
-    report_path = run_recipe_pipeline(
-        provider, model, gpu,
-        context_lengths=context_lengths,
-        optimize=optimize,
-    )
-    if not report_path:
-        raise RuntimeError("Pipeline produced no report")
-    return {"report_path": report_path, "model": f"{provider}/{model}", "gpu": gpu, "optimize": optimize}
+
+    from .types import BenchmarkMetrics, EvalResult
+
+    candidates = []
+    for cd in candidates_data:
+        c = Candidate(
+            name=cd.get("name", "unknown"),
+            flags={"model": model_id, **cd.get("flags", {})},
+            seed_config_name=cd.get("seed_config_name", ""),
+            reasoning=cd.get("reasoning", ""),
+        )
+        for bm in cd.get("benchmarks", []):
+            c.benchmarks.append(BenchmarkMetrics(
+                context_length=bm["context_length"],
+                throughput_req_per_s=bm.get("throughput_req_per_s", 0),
+                ttft_ms=bm.get("ttft_ms", 0),
+                tpot_ms=bm.get("tpot_ms", 0),
+            ))
+        for ev in cd.get("evals", []):
+            c.evals.append(EvalResult(
+                config_name=c.name,
+                score=ev["score"],
+                task=ev["task"],
+            ))
+        candidates.append(c)
+
+    # Sort by chosen metric
+    def avg_throughput(c):
+        if not c.benchmarks:
+            return 0.0
+        return sum(m.throughput_req_per_s for m in c.benchmarks) / len(c.benchmarks)
+
+    def avg_ttft(c):
+        if not c.benchmarks:
+            return float("inf")
+        return sum(m.ttft_ms for m in c.benchmarks) / len(c.benchmarks)
+
+    if optimize == "latency":
+        candidates.sort(key=lambda c: (avg_ttft(c), -avg_throughput(c)))
+    else:
+        candidates.sort(key=lambda c: -avg_throughput(c))
+
+    report = generate_report(candidates, model_id, gpu)
+    return {"report": report}
 
 
 # ── Request dispatcher ────────────────────────────────────────────────
@@ -202,7 +313,7 @@ def handle_request(request: dict) -> dict | None:
         })
 
     if method == "notifications/initialized":
-        return None  # no response needed for notifications
+        return None
 
     if method == "tools/list":
         return make_response(req_id, result={"tools": TOOLS})

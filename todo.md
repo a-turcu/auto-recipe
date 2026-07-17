@@ -1,2 +1,3 @@
 - we can make informed decisions about flags by looking at model architecture, gpu family, etc. which other things?
-- break method into pieces and see how we can improve each.
+
+- generate_variants requires smarter generation (based on envs and flags)

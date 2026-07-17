@@ -39,12 +39,21 @@ def _extract_flags(html: str) -> Optional[dict[str, str]]:
     serve_line = serve_line.replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
     serve_line = re.sub(r"<[^>]+>", "", serve_line)
 
+    serve_line = serve_line.replace("\\\n", " ")
+    tokens = serve_line.split()
     flags = {}
-    for part in serve_line.split():
-        if part.startswith("--"):
-            if "=" in part:
-                k, v = part[2:].split("=", 1)
-                flags[k] = v
+    i = 0
+    while i < len(tokens):
+        part = tokens[i]
+        if part.startswith("--") and "=" in part:
+            k, v = part[2:].split("=", 1)
+            flags[k] = v
+        elif part.startswith("--"):
+            k = part[2:]
+            if i + 1 < len(tokens) and not tokens[i + 1].startswith("--"):
+                i += 1
+                flags[k] = tokens[i]
             else:
-                flags[part[2:]] = True
+                flags[k] = True
+        i += 1
     return flags

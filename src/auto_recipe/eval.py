@@ -2,14 +2,18 @@ import subprocess
 import json
 import sys
 from .types import Candidate, EvalResult
+from .server import get_container_name
 
 
 def build_eval_command(
+    container_id: str,
     task: str,
     port: int = 8000,
     num_fewshot: int | None = None,
 ) -> list[str]:
     cmd = [
+        "docker", "exec",
+        container_id,
         "lm_eval",
         "--model", "local-completions",
         "--model_args", f"base_url=http://localhost:{port}/v1/completions",
@@ -28,9 +32,13 @@ def run_eval(
     if tasks is None:
         tasks = ["mmlu"]
 
+    container_id = get_container_name(port)
+    if not container_id:
+        raise RuntimeError(f"No container found on port {port}")
+
     results: list[EvalResult] = []
     for task in tasks:
-        cmd = build_eval_command(task=task, port=port)
+        cmd = build_eval_command(container_id, task=task, port=port)
         try:
             output = subprocess.check_output(
                 cmd,

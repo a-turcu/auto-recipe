@@ -29,9 +29,8 @@ def test_tools_list():
     assert "result" in result, f"Unexpected response: {result}"
     tools = result["result"]["tools"]
     tool_names = {t["name"] for t in tools}
-    assert "find_best_recipe" in tool_names, f"Missing find_best_recipe in {tool_names}"
-    assert "scrape_recipe" in tool_names, f"Missing scrape_recipe in {tool_names}"
-    assert "benchmark_config" in tool_names, f"Missing benchmark_config in {tool_names}"
+    expected = {"scrape_recipe", "generate_variants", "benchmark_config", "report_results"}
+    assert tool_names == expected, f"Expected {expected}, got {tool_names}"
     # Each tool has name, description, inputSchema
     for t in tools:
         assert "description" in t, f"Tool {t['name']} missing description"
@@ -42,7 +41,7 @@ def test_unknown_tool_error():
     """Calling an unknown tool returns an error response."""
     result = _send_request("tools/call", {"name": "nonexistent", "arguments": {}})
     assert "error" in result, f"Expected error, got: {result}"
-    assert result["error"]["code"] == -32601  # Method not found
+    assert result["error"]["code"] == -32601
 
 
 def test_invalid_method_error():
@@ -63,4 +62,4 @@ def test_missing_jsonrpc_field():
     )
     result = json.loads(proc.stdout.strip())
     assert "error" in result, f"Expected error, got: {result}"
-    assert result["error"]["code"] == -32600  # Invalid Request
+    assert result["error"]["code"] == -32600
