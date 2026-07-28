@@ -1,0 +1,3 @@
+[submodule "vendor/vllm-recipes"]
+	path = vendor/vllm-recipes
+	url = https://github.com/vllm-project/recipes.git

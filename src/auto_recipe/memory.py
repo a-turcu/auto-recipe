@@ -1,4 +1,8 @@
+import json
+import os
 import re
+from pathlib import Path
+
 import requests
 from dataclasses import dataclass
 from typing import Optional
@@ -153,7 +157,24 @@ def _estimate_from_config(config: dict) -> ModelCard:
     )
 
 
+def _hf_cache_path(model_id: str) -> Path | None:
+    cache_dir = Path(os.environ.get("HF_HOME", os.environ.get("HUGGINGFACE_HUB_CACHE", "~/.cache/huggingface/hub"))).expanduser()
+    dir_name = "models--" + model_id.replace("/", "--")
+    refs_file = cache_dir / dir_name / "refs" / "main"
+    if not refs_file.exists():
+        return None
+    rev = refs_file.read_text().strip()
+    snapshot = cache_dir / dir_name / "snapshots" / rev / "config.json"
+    return snapshot if snapshot.exists() else None
+
+
 def fetch_model_config(model_id: str) -> dict:
+    local = _hf_cache_path(model_id)
+    if local is not None:
+        return json.loads(local.read_text())
+    path = Path(model_id) / "config.json"
+    if path.exists():
+        return json.loads(path.read_text())
     url = f"https://huggingface.co/{model_id}/raw/main/config.json"
     resp = requests.get(url, timeout=15)
     resp.raise_for_status()
