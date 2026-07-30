@@ -19,6 +19,7 @@ def generate_report(
     candidates: list[Candidate],
     model_id: str,
     gpu: str,
+    optimize: str = "throughput",
 ) -> str:
     lines = []
     lines.append(f"# auto-recipe Report: {model_id} on {gpu}")
@@ -45,15 +46,19 @@ def generate_report(
     lines.append("")
 
     if baseline and heuristic and baseline.benchmarks and heuristic.benchmarks:
-        b_tp = sum(m.throughput_tok_per_s for m in baseline.benchmarks) / len(baseline.benchmarks)
-        h_tp = sum(m.throughput_tok_per_s for m in heuristic.benchmarks) / len(heuristic.benchmarks)
-        b_ttft = sum(m.ttft_ms for m in baseline.benchmarks) / len(baseline.benchmarks)
-        h_ttft = sum(m.ttft_ms for m in heuristic.benchmarks) / len(heuristic.benchmarks)
+        if optimize == "latency":
+            winner = candidates[0].name
+            lines.append(f"**Winner: `{winner}`** (sorted by {optimize})")
+        else:
+            b_tp = sum(m.throughput_tok_per_s for m in baseline.benchmarks) / len(baseline.benchmarks)
+            h_tp = sum(m.throughput_tok_per_s for m in heuristic.benchmarks) / len(heuristic.benchmarks)
+            b_ttft = sum(m.ttft_ms for m in baseline.benchmarks) / len(baseline.benchmarks)
+            h_ttft = sum(m.ttft_ms for m in heuristic.benchmarks) / len(heuristic.benchmarks)
 
-        winner = "heuristic" if h_tp > b_tp else "baseline"
-        tp_delta = _delta_str(b_tp, h_tp)
-        ttft_delta = _delta_str(b_ttft, h_ttft)
-        lines.append(f"**Winner: `{winner}`** (throughput: {_fmt(max(b_tp, h_tp))} tok/s{tp_delta}, TTFT: {_fmt(min(b_ttft, h_ttft))} ms{ttft_delta})")
+            winner = "heuristic" if h_tp > b_tp else "baseline"
+            tp_delta = _delta_str(b_tp, h_tp)
+            ttft_delta = _delta_str(b_ttft, h_ttft)
+            lines.append(f"**Winner: `{winner}`** (throughput: {_fmt(max(b_tp, h_tp))} tok/s{tp_delta}, TTFT: {_fmt(min(b_ttft, h_ttft))} ms{ttft_delta})")
         lines.append("")
 
     if heuristic and heuristic.guide_rules_applied:

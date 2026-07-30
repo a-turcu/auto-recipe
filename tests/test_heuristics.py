@@ -11,10 +11,10 @@ from src.auto_recipe.heuristics import (
 )
 
 
-def _make_recipe(arch="dense", ctx=4096, flags=None, variants=None, base_args=None):
+def _make_recipe(arch="dense", ctx=4096, flags=None, variants=None, base_args=None, provider="test", model="test-model"):
     return VLLMRecipe(
-        provider="test",
-        model="test-model",
+        provider=provider,
+        model=model,
         architecture=arch,
         context_length=ctx,
         flags=flags or {},
@@ -65,14 +65,14 @@ def test_chunked_prefill_tune_skips_when_high():
 
 
 def test_fastokens_applies_for_bpe_models():
-    recipe = _make_recipe(flags={"model": "meta/Llama-3.1-8B"})
+    recipe = _make_recipe(provider="meta", model="Llama-3.1-8B")
     result = fastokens_enable(recipe, "H100")
     assert result is not None
     assert result[0] == "VLLM_USE_FASTOKENS"
 
 
 def test_fastokens_skips_non_bpe():
-    recipe = _make_recipe(flags={"model": "google/gemma-7b"})
+    recipe = _make_recipe(provider="google", model="gemma-7b")
     result = fastokens_enable(recipe, "H100")
     assert result is None
 

@@ -33,7 +33,6 @@ def build_bench_command(
 
 
 _PATTERNS = {
-    "throughput_req_per_s": re.compile(r"Request throughput \(req/s\):\s+([\d.]+)"),
     "throughput_tok_per_s": re.compile(r"Output token throughput \(tok/s\):\s+([\d.]+)"),
     "ttft_ms": re.compile(r"Mean TTFT \(ms\):\s+([\d.]+)"),
     "tpot_ms": re.compile(r"Mean TPOT \(ms\):\s+([\d.]+)"),
@@ -73,7 +72,7 @@ def run_benchmarks(
 
         results.append(BenchmarkMetrics(
             context_length=ctx_len,
-            throughput_req_per_s=data.get("throughput_req_per_s", 0),
+            throughput_tok_per_s=data.get("throughput_tok_per_s", 0),
             ttft_ms=data.get("ttft_ms", 0),
             tpot_ms=data.get("tpot_ms", 0),
         ))

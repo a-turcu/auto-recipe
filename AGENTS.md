@@ -16,11 +16,12 @@ This is an active development repo — source code and tests exist alongside res
 | `vllm_flags_envs.md` | Annotated deep reference (~1000 lines) with per-flag heuristics, rules, and "highest-impact knobs" summary |
 | `research/llm-inference-performance.md` | Performance parameters (TTFT, TPOT, throughput) and what influences them (hardware, quantization, parallelism, scheduling, attention backend) |
 | `research/dgx-spark-blog-learnings.md` | Hardware-specific lessons from DGX Spark — unified memory vs dedicated VRAM matters; GB10-specific constraints |
+| `research/nvidia-megatron-bridge-recipe-skill.md` | Analysis of NVIDIA's recipe recommender skill and comparison with our approach |
 | `todo.md` | 3 open questions — narrowing search space, vllm bench sweep, flag inference from model/GPU |
 | `src/auto_recipe/types.py` | Data types: VLLMRecipe, Candidate, BenchmarkMetrics, etc. |
 | `src/auto_recipe/heuristics.py` | Heuristic flag suggestions (MoE, KV cache, batch size, mem util) |
 | `src/auto_recipe/variant_generator.py` | Config variant generation from baseline + heuristics |
-| `src/auto_recipe/scraper.py` | Recipe scraper for recipes.vllm.ai |
+| `src/auto_recipe/scraper.py` | Recipe reader — loads from local YAML (`vendor/vllm-recipes/models/`) with JSON API fallback |
 | `src/auto_recipe/server.py` | vLLM server lifecycle management |
 | `src/auto_recipe/benchmark.py` | Benchmark runner (`vllm bench`) |
 | `src/auto_recipe/eval.py` | Quality evaluation (`lm-eval`) |
@@ -28,7 +29,17 @@ This is an active development repo — source code and tests exist alongside res
 | `src/auto_recipe/orchestrator.py` | Orchestrator — runs the full pipeline |
 | `src/auto_recipe/__main__.py` | CLI entrypoint |
 | `src/auto_recipe/mcp_server.py` | MCP server — exposes recipe tools to AI agents (4 tools: scrape_recipe, generate_variants, benchmark_config, report_results) |
+| `vendor/vllm-recipes/` | Git submodule — `vllm-project/recipes` repo. Source of structured YAML recipe files at `vendor/vllm-recipes/models/<hf_org>/<hf_repo>.yaml` |
 | `Dockerfile` | Builds `auto-recipe` image on `vllm/vllm-openai:v0.25.1` + `lm_eval` + `openai` |
+
+## Recipe source
+
+Recipes come from the local checkout at `vendor/vllm-recipes/` (a git submodule of `https://github.com/vllm-project/recipes`). The scraper reads structured YAML files at `vendor/vllm-recipes/models/<hf_org>/<hf_repo>.yaml`, which carry rich metadata: architecture (dense/MoE), parameter count, context length, precision variants with VRAM requirements, compatible parallelism strategies, hardware-specific overrides, features (spec decoding, tool calling), and dependencies.
+
+To update to the latest recipe catalog:
+```
+cd vendor/vllm-recipes && git pull origin main
+```
 
 ## CLI
 

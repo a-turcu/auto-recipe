@@ -48,7 +48,7 @@ def main():
         try:
             metrics = run_benchmarks(candidate, ctx_lengths)
             for m in metrics:
-                print(f"ctx={m.context_length}: {m.throughput_req_per_s:.0f} req/s, "
+                print(f"ctx={m.context_length}: {m.throughput_tok_per_s:.0f} tok/s, "
                       f"TTFT={m.ttft_ms:.1f}ms, TPOT={m.tpot_ms:.1f}ms")
         finally:
             stop_server(proc)

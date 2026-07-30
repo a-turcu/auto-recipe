@@ -12,6 +12,8 @@ def moe_backend(recipe: VLLMRecipe, gpu: str, **kwargs) -> Optional[tuple]:
         return None
     if gpu not in _MOE_GPU:
         return None
+    if gpu in _BLACKWELL:
+        return None  # deep_gemm handles Blackwell MoE
     return ("moe-backend", "grouped",
             "MoE grouped dispatch reduces expert communication overhead on Hopper/Blackwell")
 
@@ -98,7 +100,7 @@ def moe_backend_deep_gemm(recipe: VLLMRecipe, gpu: str, **kwargs) -> Optional[tu
 
 
 def fastokens_enable(recipe: VLLMRecipe, gpu: str, **kwargs) -> Optional[tuple]:
-    model_id_lower = recipe.flags.get("model", "").lower()
+    model_id_lower = f"{recipe.provider}/{recipe.model}".lower()
     if not any(bpe in model_id_lower for bpe in _BPE_MODELS):
         return None
     return ("VLLM_USE_FASTOKENS", "1",

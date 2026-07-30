@@ -73,7 +73,7 @@ def run_recipe_pipeline(
         report_dir, f"report-{datetime.now().strftime('%Y%m%d_%H%M%S')}.md"
     )
 
-    report = generate_report(candidates, f"{provider}/{model}", gpu)
+    report = generate_report(candidates, f"{provider}/{model}", gpu, optimize=optimize)
     with open(report_path, "w") as f:
         f.write(report)
 

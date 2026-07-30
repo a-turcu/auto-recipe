@@ -11,7 +11,7 @@ from typing import Any, Callable
 
 from .scraper import scrape_recipe as _scrape_recipe
 from .variant_generator import generate_variants as _generate_variants
-from .types import Candidate, VLLMRecipe
+from .types import Candidate
 from .server import start_server, stop_server
 from .benchmark import run_benchmarks
 from .eval import run_eval
@@ -137,45 +137,56 @@ def write_message(msg: dict):
 
 @register("scrape_recipe")
 def handle_scrape_recipe(args: dict) -> dict:
-    """Fetch a vLLM recipe from recipes.vllm.ai."""
+    """Fetch a vLLM recipe from the local YAML catalog."""
     provider = args["provider"]
     model = args["model"]
     recipe = _scrape_recipe(provider, model)
     if recipe is None:
         raise ValueError(f"No recipe found for {provider}/{model}")
-    return {
+    result = {
         "provider": recipe.provider,
         "model": recipe.model,
+        "title": recipe.title,
+        "description": recipe.description,
+        "architecture": recipe.architecture,
+        "parameter_count": recipe.parameter_count,
+        "active_parameters": recipe.active_parameters,
+        "context_length": recipe.context_length,
+        "min_vllm_version": recipe.min_vllm_version,
         "flags": {k: str(v) if not isinstance(v, str) else v for k, v in recipe.flags.items()},
         "serve_command": recipe.to_serve_command(),
+        "compatible_strategies": recipe.compatible_strategies,
         "source_url": recipe.source_url,
     }
+    if recipe.variants:
+        result["variants"] = [
+            {
+                "name": v.name,
+                "precision": v.precision,
+                "vram_minimum_gb": v.vram_minimum_gb,
+                "description": v.description,
+                "model_id": v.model_id,
+            }
+            for v in recipe.variants
+        ]
+    return result
 
 
 @register("generate_variants")
 def handle_generate_variants(args: dict) -> dict:
-    """Generate tuned config variants from baseline + GPU heuristics."""
+    """Generate tuned config variants from baseline recipe + GPU heuristics."""
     provider = args["provider"]
     model = args["model"]
-    baseline_flags = args["baseline_flags"]
     gpu = args.get("gpu", "auto")
 
-    # Reconstruct a VLLMRecipe from the baseline flags the agent provides
-    baseline = VLLMRecipe(
-        provider=provider,
-        model=model,
-        flags={k: v for k, v in baseline_flags.items()},
-        source_url="",
-    )
+    recipe = _scrape_recipe(provider, model)
+    if recipe is None:
+        raise ValueError(f"No recipe found for {provider}/{model}")
 
-    # Build a model_card dict from model name heuristics
+    model_card = {"arch": recipe.architecture, "params_b": 0}
+    candidates = _generate_variants(recipe, gpu, model_card=model_card)
+
     model_id = f"{provider}/{model}"
-    model_card = {"arch": "dense", "params_b": 0}
-    if "MoE" in model or "A3B" in model or "A2.7B" in model:
-        model_card["arch"] = "moe"
-
-    candidates = _generate_variants(baseline, gpu, model_card=model_card)
-
     return {
         "candidates": [
             {
@@ -217,7 +228,7 @@ def handle_benchmark_config(args: dict) -> dict:
         metrics_data = [
             {
                 "context_length": m.context_length,
-                "throughput_req_per_s": m.throughput_req_per_s,
+                "throughput_tok_per_s": m.throughput_tok_per_s,
                 "ttft_ms": m.ttft_ms,
                 "tpot_ms": m.tpot_ms,
             }
@@ -263,7 +274,7 @@ def handle_report_results(args: dict) -> dict:
         for bm in cd.get("benchmarks", []):
             c.benchmarks.append(BenchmarkMetrics(
                 context_length=bm["context_length"],
-                throughput_req_per_s=bm.get("throughput_req_per_s", 0),
+                throughput_tok_per_s=bm.get("throughput_tok_per_s", 0),
                 ttft_ms=bm.get("ttft_ms", 0),
                 tpot_ms=bm.get("tpot_ms", 0),
             ))
@@ -279,7 +290,7 @@ def handle_report_results(args: dict) -> dict:
     def avg_throughput(c):
         if not c.benchmarks:
             return 0.0
-        return sum(m.throughput_req_per_s for m in c.benchmarks) / len(c.benchmarks)
+        return sum(m.throughput_tok_per_s for m in c.benchmarks) / len(c.benchmarks)
 
     def avg_ttft(c):
         if not c.benchmarks:

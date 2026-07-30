@@ -54,6 +54,9 @@ def _variant_to_flags(recipe: VLLMRecipe, variant: RecipeVariant, gpu: str) -> d
                     flags[k] = True
                 i += 1
 
+    if variant.extra_env:
+        flags.update(variant.extra_env)
+
     return flags
 
 
