@@ -4,20 +4,18 @@ from datetime import datetime
 from .scraper import scrape_recipe
 from .variant_generator import generate_variants
 from .benchmark import run_benchmarks
-from .eval import run_eval
 from .reporter import generate_report
 from .server import start_server, stop_server
 from .memory import check_fit
-from .types import Candidate
 
 
-def _avg_throughput(c: Candidate) -> float:
+def _avg_throughput(c) -> float:
     if not c.benchmarks:
         return 0.0
     return sum(m.throughput_tok_per_s for m in c.benchmarks) / len(c.benchmarks)
 
 
-def _avg_ttft(c: Candidate) -> float:
+def _avg_ttft(c) -> float:
     if not c.benchmarks:
         return float("inf")
     return sum(m.ttft_ms for m in c.benchmarks) / len(c.benchmarks)
@@ -29,16 +27,14 @@ def run_recipe_pipeline(
     gpu: str,
     model_card: dict | None = None,
     context_lengths: list[int] | None = None,
-    eval_tasks: list[str] | None = None,
     port: int = 8000,
     optimize: str = "throughput",
 ) -> str:
     if context_lengths is None:
         context_lengths = [2048, 8192]
-    if eval_tasks is None:
-        eval_tasks = ["mmlu"]
 
     model_id = f"{provider}/{model}"
+
     try:
         result = check_fit(model_id, gpu, ctx_len=max(context_lengths))
         if not result.fits:
@@ -52,8 +48,8 @@ def run_recipe_pipeline(
     if recipe is None:
         raise ValueError(f"No recipe found for {provider}/{model}")
 
-    model_card = {"arch": recipe.architecture, "params_b": 0}
-    candidates = generate_variants(recipe, gpu, model_card)
+    model_card_data = model_card or {"arch": recipe.architecture, "params_b": 0}
+    candidates = generate_variants(recipe, gpu, model_card_data)
 
     for c in candidates:
         proc = start_server(c, port=port)
@@ -62,25 +58,13 @@ def run_recipe_pipeline(
             continue
         try:
             c.benchmarks = run_benchmarks(c, context_lengths, port=port)
-            c.evals = run_eval(c, tasks=eval_tasks, port=port)
         finally:
             stop_server(proc)
 
-    # Re-rank by chosen metric
     if optimize == "latency":
-        candidates.sort(
-            key=lambda c: (
-                _avg_ttft(c) if c.benchmarks else float("inf"),
-                -(_avg_throughput(c)),
-            )
-        )
+        candidates.sort(key=lambda c: (_avg_ttft(c) if c.benchmarks else float("inf"), -(_avg_throughput(c))))
     else:
-        candidates.sort(
-            key=lambda c: (
-                -(_avg_throughput(c)),
-                -(c.evals[0].score if c.evals else 0),
-            )
-        )
+        candidates.sort(key=lambda c: (-(_avg_throughput(c)),))
 
     model_slug = f"{provider}_{model}".replace("/", "_").replace(" ", "_")
     report_dir = os.path.join("recipes", model_slug, gpu)
