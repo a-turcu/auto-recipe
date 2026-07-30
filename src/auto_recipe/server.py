@@ -53,13 +53,13 @@ def build_serve_command(candidate: Candidate, port: int = 8000, name: str = "") 
     hf_token = os.environ.get("HF_TOKEN")
     if hf_token:
         cmd.extend(["--env", f"HF_TOKEN={hf_token}"])
+    for k, v in candidate.env.items():
+        cmd.extend(["--env", f"{k}={v}"])
     cmd += [
         DOCKER_IMAGE,
         "--model", model,
         "--port", str(port),
     ]
-    for k, v in candidate.env.items():
-        cmd.extend(["--env", f"{k}={v}"])
     for k, v in candidate.flags.items():
         if k == "model":
             continue
