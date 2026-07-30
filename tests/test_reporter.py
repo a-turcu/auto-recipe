@@ -1,28 +1,70 @@
+from auto_recipe.types import Candidate, BenchmarkMetrics
 from auto_recipe.reporter import generate_report
-from auto_recipe.types import Candidate, BenchmarkMetrics, EvalResult
 
 
-def test_generate_report_has_tables():
+def _make_candidate(name, tp=12000, ttft=45, tpot=12, rules=None):
+    c = Candidate(
+        name=name,
+        flags={},
+        seed_config_name="baseline",
+        reasoning="",
+        guide_rules_applied=rules or [],
+    )
+    c.benchmarks = [BenchmarkMetrics(
+        context_length=2048,
+        throughput_tok_per_s=tp,
+        ttft_ms=ttft,
+        tpot_ms=tpot,
+    )]
+    return c
+
+
+def test_report_contains_comparison_table():
     candidates = [
-        Candidate(
-            name="baseline",
-            flags={},
-            seed_config_name="",
-            reasoning="stock",
-            benchmarks=[BenchmarkMetrics(context_length=2048, throughput_tok_per_s=850, ttft_ms=10, tpot_ms=5)],
-            evals=[EvalResult(config_name="baseline", score=0.723, task="mmlu")],
-        ),
-        Candidate(
-            name="var-1",
-            flags={"kv-cache-dtype": "fp8"},
-            seed_config_name="baseline",
-            reasoning="test",
-            benchmarks=[BenchmarkMetrics(context_length=2048, throughput_tok_per_s=1020, ttft_ms=8, tpot_ms=4)],
-            evals=[EvalResult(config_name="var-1", score=0.720, task="mmlu")],
-        ),
+        _make_candidate("baseline", tp=10000, ttft=50, tpot=15),
+        _make_candidate("heuristic", tp=12000, ttft=40, tpot=12, rules=["kv_cache_fp8"]),
     ]
-    report = generate_report(candidates, "deepseek-ai/DeepSeek-R1", "H100")
+    report = generate_report(candidates, "meta/Llama-3.1-8B", "H100")
     assert "baseline" in report
-    assert "850" in report
-    assert "var-1" in report
-    assert "+20%" in report or "+20" in report
+    assert "heuristic" in report
+    assert "Winner" in report
+    assert "Next Runs to Try" in report
+
+
+def test_report_shows_winner():
+    candidates = [
+        _make_candidate("baseline", tp=10000),
+        _make_candidate("heuristic", tp=15000),
+    ]
+    report = generate_report(candidates, "meta/model", "H100")
+    assert "Winner: `heuristic`" in report
+
+
+def test_report_shows_baseline_win():
+    candidates = [
+        _make_candidate("baseline", tp=20000),
+        _make_candidate("heuristic", tp=15000),
+    ]
+    report = generate_report(candidates, "meta/model", "H100")
+    assert "Winner: `baseline`" in report
+
+
+def test_report_handles_failed_benchmark():
+    candidates = [
+        _make_candidate("baseline", tp=10000),
+        Candidate(name="heuristic", flags={}, seed_config_name="baseline", reasoning=""),
+    ]
+    report = generate_report(candidates, "meta/model", "H100")
+    assert "FAILED" in report
+
+
+def test_report_includes_guide_rules_applied():
+    rules = ["kv_cache_fp8", "max_num_seqs_boost", "gpu_memory_utilization"]
+    candidates = [
+        _make_candidate("baseline"),
+        _make_candidate("heuristic", tp=12000, rules=rules),
+    ]
+    report = generate_report(candidates, "meta/model", "H100")
+    assert "Guide Rules Applied" in report
+    for rule in rules:
+        assert rule in report
