@@ -2,19 +2,19 @@ import os
 import sys
 from datetime import datetime
 from .scraper import scrape_recipe
-from .variant_generator import generate_variants, refine_from_best
+from .variant_generator import generate_variants
 from .benchmark import run_benchmarks
 from .eval import run_eval
 from .reporter import generate_report
 from .server import start_server, stop_server
-from .memory import check_fit, get_model_card
+from .memory import check_fit
 from .types import Candidate
 
 
 def _avg_throughput(c: Candidate) -> float:
     if not c.benchmarks:
         return 0.0
-    return sum(m.throughput_req_per_s for m in c.benchmarks) / len(c.benchmarks)
+    return sum(m.throughput_tok_per_s for m in c.benchmarks) / len(c.benchmarks)
 
 
 def _avg_ttft(c: Candidate) -> float:
@@ -52,9 +52,8 @@ def run_recipe_pipeline(
     if recipe is None:
         raise ValueError(f"No recipe found for {provider}/{model}")
 
-    candidates = generate_variants(
-        recipe, gpu, model_card or {"arch": "dense", "params_b": 0}
-    )
+    model_card = {"arch": recipe.architecture, "params_b": 0}
+    candidates = generate_variants(recipe, gpu, model_card)
 
     for c in candidates:
         proc = start_server(c, port=port)
@@ -66,29 +65,6 @@ def run_recipe_pipeline(
             c.evals = run_eval(c, tasks=eval_tasks, port=port)
         finally:
             stop_server(proc)
-
-    # Phase 4: refinement if best variant beats baseline
-    baseline = next((c for c in candidates if c.name == "baseline"), None)
-    variants = [c for c in candidates if c.name != "baseline" and c.benchmarks]
-    best_variant = max(variants, key=_avg_throughput, default=None)
-    if baseline and best_variant and _avg_throughput(best_variant) > _avg_throughput(baseline):
-        refined = refine_from_best(candidates, gpu)
-        for c in refined:
-            proc = start_server(c, port=port)
-            if proc is None:
-                print(f"Warning: server failed to start for {c.name}, skipping", file=sys.stderr)
-                continue
-            try:
-                c.benchmarks = run_benchmarks(c, context_lengths, port=port)
-                c.evals = run_eval(c, tasks=eval_tasks, port=port)
-            finally:
-                stop_server(proc)
-        # Diminishing returns: skip if best refinement improves <5%
-        if refined:
-            best_phase3_tp = _avg_throughput(best_variant)
-            best_refined = max(refined, key=_avg_throughput)
-            if _avg_throughput(best_refined) >= best_phase3_tp * 1.05:
-                candidates.extend(refined)
 
     # Re-rank by chosen metric
     if optimize == "latency":

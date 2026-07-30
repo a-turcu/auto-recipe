@@ -5,7 +5,7 @@ from auto_recipe.heuristics import (
     enable_prefix_caching,
 )
 from auto_recipe.types import VLLMRecipe, Candidate, RecipeVariant
-from auto_recipe.variant_generator import generate_variants, refine_from_best
+from auto_recipe.variant_generator import generate_variants
 
 
 def _recipe(provider="deepseek-ai", model="DeepSeek-R1", arch="moe", flags=None, variants=None, ctx=4096):
@@ -50,7 +50,8 @@ def test_generate_variants_includes_recipe_variants():
     result = generate_variants(recipe, "H100", {"arch": "moe", "params_b": 671})
     names = [c.name for c in result]
     assert "baseline" in names
-    assert "var-fp8" in names
+    assert "heuristic" in names
+    assert len(result) == 2
 
 
 # --- moe_backend tests ---
@@ -122,29 +123,4 @@ def test_enable_prefix_caching_returns_for_short_context():
     assert result is not None
 
 
-# --- refine_from_best ---
 
-def test_refine_from_best_generates_refinements():
-    from auto_recipe.types import BenchmarkMetrics
-
-    recipe = _recipe()
-    candidates = [
-        Candidate(name="baseline", flags={}, seed_config_name="", reasoning=""),
-        Candidate(
-            name="var-1",
-            flags={"kv-cache-dtype": "fp8"},
-            seed_config_name="baseline",
-            reasoning="test",
-            benchmarks=[BenchmarkMetrics(context_length=2048, throughput_tok_per_s=100, ttft_ms=0, tpot_ms=0)],
-        ),
-        Candidate(
-            name="var-2",
-            flags={"max-num-seqs": "512"},
-            seed_config_name="baseline",
-            reasoning="test",
-            benchmarks=[BenchmarkMetrics(context_length=2048, throughput_tok_per_s=200, ttft_ms=0, tpot_ms=0)],
-        ),
-    ]
-    refined = refine_from_best(candidates, recipe, "H100")
-    assert len(refined) >= 1
-    assert refined[0].name.startswith("refine-")

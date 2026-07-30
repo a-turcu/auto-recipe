@@ -58,6 +58,8 @@ def build_serve_command(candidate: Candidate, port: int = 8000, name: str = "") 
         "--model", model,
         "--port", str(port),
     ]
+    for k, v in candidate.env.items():
+        cmd.extend(["--env", f"{k}={v}"])
     for k, v in candidate.flags.items():
         if k == "model":
             continue

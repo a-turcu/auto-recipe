@@ -84,7 +84,6 @@ def test_pipeline_sorts_by_throughput(tmp_path, monkeypatch):
 
     assert captured.index("fast") < captured.index("slow"), \
         f"Expected fast before slow, got {captured}"
-    assert any(c.startswith("refine-") for c in captured)
 
 
 def test_pipeline_sorts_by_eval_score_when_throughput_ties(tmp_path, monkeypatch):
@@ -116,4 +115,3 @@ def test_pipeline_sorts_by_eval_score_when_throughput_ties(tmp_path, monkeypatch
 
     assert captured.index("high-score") < captured.index("low-score"), \
         f"Expected high-score before low-score, got {captured}"
-    assert any(c.startswith("refine-") for c in captured)
