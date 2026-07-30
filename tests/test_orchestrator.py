@@ -7,7 +7,7 @@ from auto_recipe.orchestrator import run_recipe_pipeline
 def _bench_side_effect(c, *a, **kw):
     if not c.benchmarks:
         c.benchmarks = [BenchmarkMetrics(
-            context_length=2048, throughput_req_per_s=250,
+            context_length=2048, throughput_tok_per_s=250,
             ttft_ms=10, tpot_ms=5,
         )]
     return c.benchmarks
@@ -20,7 +20,7 @@ def make_candidate(name: str, throughput: float, score: float = 0.7) -> Candidat
         seed_config_name="baseline" if name != "baseline" else "",
         reasoning="test",
         benchmarks=[BenchmarkMetrics(
-            context_length=2048, throughput_req_per_s=throughput,
+            context_length=2048, throughput_tok_per_s=throughput,
             ttft_ms=10, tpot_ms=5,
         )],
         evals=[EvalResult(config_name=name, score=score, task="mmlu")],

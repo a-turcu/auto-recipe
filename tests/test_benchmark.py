@@ -177,4 +177,4 @@ def test_run_benchmarks_returns_metrics():
         context_lengths=[2048],
     )
     assert len(metrics) == 1
-    assert metrics[0].throughput_req_per_s > 0
+    assert metrics[0].throughput_tok_per_s > 0
